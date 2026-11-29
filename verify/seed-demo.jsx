@@ -409,7 +409,10 @@ const SCENARIOS = [
       asserts.checkTrue("drop済みのランは元データには居る（消したのではなく一覧に出ないだけ）",
         runs.some((r) => model.phaseOf(r) === "drop済み"));
       // 出さないもの・出るもの（F-26）
-      const panelText = panelEl(c).textContent;
+      // F-30の別枠にはdrop済みの前ランも出る。従来の表示領域すべてにF-26の除外を適用する。
+      const legacyPanel = panelEl(c).cloneNode(true);
+      legacyPanel.querySelector("[data-risk-continuity]")?.remove();
+      const panelText = legacyPanel.textContent;
       const regsOf = (i) => groups[i].regs.map((tr) => tr.children[0].textContent.match(/DEMO-REG-[A-Z0-9]+/)?.[0]);
       asserts.check("法規適合必要（r7・開発中）は期限前で出る。認可番号待ちの REG-B は出ない", regsOf(4), ["DEMO-REG-C", "DEMO-REG-E"]);
       asserts.check("認可番号待ちの r5×REG-B も出ない", regsOf(3).includes("DEMO-REG-B"), false);
