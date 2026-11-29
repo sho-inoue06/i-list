@@ -55,7 +55,7 @@ export {
   samenessAffects, samenessIndex, samenessMatters, samenessRecheckReasons, setBase, sweepSameness,
   upsertSameness, usesGrace
 };
-import { RISK_KINDS, buildCellModel, riskOfCell, riskRunRows, riskSections } from "./judge/risk.js";
+import { RISK_KINDS, buildCellModel, continuityRows, riskOfCell, riskRunRows, riskSections } from "./judge/risk.js";
 export { RISK_KINDS, buildCellModel, riskOfCell, riskRunRows, riskSections };
 import {
   KeyLimitError, MAX_KEY_NUMBER, SCHEMA_VERSION, applyImported, bumpIdFrom, certOfLoaded,
@@ -641,7 +641,7 @@ function RiskRunLabel({ run, phase }) {
   </>;
 }
 
-function RiskPanel({ rows, sections, filterActive, shownRuns, totalRuns }) {
+function RiskPanel({ rows, sections, continuity, filterActive, shownRuns, totalRuns }) {
   const [open, setOpen] = useState(false);
   const [sectionOpen, setSectionOpen] = useState(RISK_SECTION_DEFAULT);
   // 展開中の型式ラン（区分ごと）。同じランが複数の区分に出るので「区分＋ランのオブジェクト」で持つ（key は重複しうる）。
@@ -700,6 +700,24 @@ function RiskPanel({ rows, sections, filterActive, shownRuns, totalRuns }) {
               {sections.alerts.map((a, i) => (
                 <div key={`alert:${i}`} data-risk-alert-run="" style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", fontSize:11.5, color:"#eef4fa", padding:"2px 0" }}>
                   <RiskRunLabel run={a.run} phase={a.phase} /><DropMissingMark />
+                </div>
+              ))}
+            </div>
+          )}
+          {continuity.length > 0 && (
+            <div data-risk-continuity="" style={{ border:`1px solid ${LINE}`, borderRadius:8, padding:"6px 10px", marginBottom:8 }}>
+              <strong style={{ fontSize:11 }}>継続のずれ</strong>
+              {continuity.map(({ next, previous, status, days, crossings, reason }, i) => (
+                <div key={i} style={{ fontSize:11.5, marginTop:4 }}>
+                  {next.typeId} ｜ {previous && <>{previous.gen}（drop {previous.drop || "—"}） → </>}
+                  {next.gen}（LO {next.lo}） · <b>{status}</b>
+                  {days != null && ` ${days}日`}{reason && `（${reason}）`}
+                  {crossings && <>
+                    <span style={{ marginLeft:8 }}>跨ぐ規制日 {crossings.length}件</span>
+                    {crossings.length > 0 && <ul style={{ margin:"3px 0" }}>
+                      {crossings.map((reg, j) => <li key={j}>{reg.id} {reg.label}（継続車日 {reg.kei}）</li>)}
+                    </ul>}
+                  </>}
                 </div>
               ))}
             </div>
@@ -796,6 +814,7 @@ function RiskPanel({ rows, sections, filterActive, shownRuns, totalRuns }) {
             <span style={{ display:"inline-flex", verticalAlign:"middle" }}><DropUndecidedMark /></span> を付けます（dropが無いので黄色予告には入りません）。
             <b>LOを迎えたのにdropが空</b>のランは入力漏れとして、法規に関係なくラン単位で
             <b style={{ color:RED }}>{TEXT.risk.drop未入力}</b> を区分見出しより上の別枠に出します（法規の件数には数えません）。
+            別枠の継続のずれは、前ランがdrop済みでも出します。
             LOが空のランは判定不能なので3区分には出さず、上に<b style={{ color:UNDECIDABLE }}>判定不能</b>のラン数だけを出します（セルは帳票に出ます）。
             状態・規制日・期限は<b>帳票のセルとまったく同じ判定結果</b>で、ここでは束ねて並べているだけです。
             人が対象外と判断したセルも消さず、状態は判定結果のまま「自動判定：」を前に添えて出し、
@@ -883,8 +902,9 @@ export function MatrixView({ runs, regs, evalCell, summary, colorOf, decisions, 
 
   // 法規が0件でも、ラン単位の異常（F-24 A4「drop未入力（LO済み）」）は危険一覧に出す（Codexレビュー指摘1）。
   // LO未入力のランの件数（F-28 A4）も同じ扱い：法規が0件でも判定不能のランがあれば出す（Codexレビュー指摘2）。
-  const riskOnly = riskRows.length > 0 || riskSec.undecidable.length > 0
-    ? <RiskPanel rows={riskRows} sections={riskSec} filterActive={filterActive} shownRuns={visibleRuns.length} totalRuns={runs.length} />
+  const continuity = useMemo(() => continuityRows(model, visibleRuns), [model, visibleRuns]);
+  const riskOnly = continuity.length > 0 || riskRows.length > 0 || riskSec.undecidable.length > 0
+    ? <RiskPanel continuity={continuity} rows={riskRows} sections={riskSec} filterActive={filterActive} shownRuns={visibleRuns.length} totalRuns={runs.length} />
     : null;
   if (runs.length===0 || regs.length===0) {
     // データが空でも、保持している列フィルターの選択は見せて手動解除できるようにする
@@ -918,7 +938,7 @@ export function MatrixView({ runs, regs, evalCell, summary, colorOf, decisions, 
           total={runs.length} shown={visibleRuns.length}
           active={filterActive} onClearAll={columnFilter.clear} />
       )}
-      <RiskPanel rows={riskRows} sections={riskSec} filterActive={filterActive} shownRuns={visibleRuns.length} totalRuns={runs.length} />
+      <RiskPanel continuity={continuity} rows={riskRows} sections={riskSec} filterActive={filterActive} shownRuns={visibleRuns.length} totalRuns={runs.length} />
       {filterActive && visibleRuns.length === 0 ? (
         <div style={{ background:PANEL, border:`1px dashed ${LINE}`, borderRadius:12, padding:"22px 16px", textAlign:"center", color:MUTE, fontSize:12, lineHeight:1.8 }}>
           絞り込み条件に一致する型式ランがありません（<b style={{ color:AMBER }}>0 件</b>）。<br/>

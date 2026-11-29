@@ -3,7 +3,15 @@
 import { TODAY, dateDayNumber } from "./dates.js";
 import { decisionIndex, findDecision, recheckReasons } from "./decisions.js";
 import { certPlanOf, complianceOfDecision, decideCell, dropInputStateOf, effectiveSideOf, productionPhaseOf } from "./decide.js";
-import { samenessAffects } from "./sameness.js";
+import { chainPrevRun, samenessAffects } from "./sameness.js";
+
+function decisionWithDrop(run, reg, auto, sameness, drop, today) {
+  return decideCell({
+    lo: run.lo, drop, shin: reg.shin, kei: reg.kei, today,
+    certPlan: auto.certPlan ?? certPlanOf(auto.ck), handover: !!auto.handover,
+    ...effectiveSideOf(run, sameness),
+  });
+}
 
 // ───────────────────────────────────────────────
 // 全セル（型式ラン × 法規行）の判定結果をまとめて作る（F-18）
@@ -45,11 +53,8 @@ export function buildCellModel({ runs, regs, evalCell, decisions = null, sameCtx
       // 決定表（F-19）の出力。evalCell が載せてくる＝ここで判定をやり直さない。
       // 画面はこの1つの結果から描く：要否も黄色予告も4状態も生産フェーズも、すべてここから出る。
       // 単体版はF-23の前例・取得予定から入力を導出する。API版は従来どおり番号だけを使う。
-      const decision = decideCell({
-        lo: run.lo, drop: run.drop, shin: reg.shin, kei: reg.kei, today,
-        certPlan: auto.certPlan ?? certPlanOf(auto.ck), handover: !!auto.handover,
-        ...effectiveSideOf(run, sameCtx ? sameCtx.effective(run, reg) : null),
-      });
+      const sameness = sameCtx ? sameCtx.effective(run, reg) : null;
+      const decision = decisionWithDrop(run, reg, auto, sameness, run.drop, today);
       // 黄色の接近予告（窓＋F-15の過去分の除外＋実績なしのゲート）。決定表が「いいえ」なら null。
       const notice = auto.status === "off" ? decision.黄色予告 : null;
       // 人の適用判断（判断機能が無い版では null のまま＝何も描画しない）
@@ -63,7 +68,6 @@ export function buildCellModel({ runs, regs, evalCell, decisions = null, sameCtx
       const base = sameCtx ? sameCtx.base(run) : null;
       // 比較元が未選択でも、回答や要再確認が残っているセルには出す（警告を隠さない）
       const sameRec = sameCtx ? sameCtx.rec(run, reg) : null;
-      const sameness = sameCtx ? sameCtx.effective(run, reg) : null;
       // 同一性の答えで判定が何も変わらないセルには、行そのものを出さない（選ばせない）。
       // 保存済みの回答・要再確認は記録としては残るが、画面には出さない（2026-09-20 祥の判断）。
       const showSame = !!base && samenessAffects(run, reg) && (base.state !== "none" ||
@@ -102,6 +106,8 @@ export function buildCellModel({ runs, regs, evalCell, decisions = null, sameCtx
   }
   return {
     list,
+    today,
+    cellsOf: (run) => byRun.get(run).values(),
     get: (run, reg) => byRun.get(run)?.get(reg) || null,
     // 型式ランの列見出しに出す1語（C5）。セルの状態名とは混ぜない。
     phaseOf: (run) => phases.get(run) || null,
@@ -110,6 +116,45 @@ export function buildCellModel({ runs, regs, evalCell, decisions = null, sameCtx
     // 集約した型式ラン（入力の順）。法規が0件でもラン単位の異常を一覧へ出すために使う（Codexレビュー指摘1）。
     runs: [...(runs || [])],
   };
+}
+
+// 表示フィルターは次ランだけに適用し、前ランは全ランから特定する。
+export function continuityRows(model, visibleRuns) {
+  const rows = [];
+  const today = dateDayNumber(model.today);
+  for (const next of visibleRuns) {
+    const nextDrop = dateDayNumber(next.drop);
+    if (dropInputStateOf(next.lo, next.drop) === "LO未入力" || (nextDrop !== null && nextDrop < today)) continue;
+    const prev = chainPrevRun(next, model.runs);
+    if (prev.state === "none") continue;
+    if (prev.state === "ambiguous") {
+      rows.push({ next, status: "前ランを決められない", reason: prev.reason });
+      continue;
+    }
+    const previous = prev.run;
+    const drop = dateDayNumber(previous.drop);
+    if (drop === null) {
+      const status = dropInputStateOf(previous.lo, previous.drop) === "drop未定" ? "drop未定" : "dropが読めない";
+      rows.push({ next, previous, status });
+      continue;
+    }
+    const end = dateDayNumber(next.lo) - 1;
+    const gap = end - drop;
+    const row = { next, previous, status: gap > 0 ? "空き" : gap < 0 ? "重なり" : "連続" };
+    if (drop >= today && gap !== 0) row.days = Math.abs(gap);
+    if (drop >= today && gap > 0) {
+      const extendedDrop = new Date(end * 86400000).toISOString().slice(0, 10);
+      row.crossings = [];
+      for (const { reg, auto, sameness, decision } of model.cellsOf(previous)) {
+        if (decision.表示 !== "申請発生" &&
+            decisionWithDrop(previous, reg, auto, sameness, extendedDrop, model.today).表示 === "申請発生") {
+          row.crossings.push(reg);
+        }
+      }
+    }
+    rows.push(row);
+  }
+  return rows;
 }
 
 // ───────────────────────────────────────────────
