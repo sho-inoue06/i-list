@@ -665,6 +665,8 @@ function RiskPanel({ rows, sections, continuity, filterActive, shownRuns, totalR
     setExpanded(v ? filled.flatMap((s) => s.rows.map((r) => ({ kind: s.kind, run: r.run, aside: r.aside }))) : []);
   };
   const hasRisk = rows.length > 0;
+  const continuityOnly = !hasRisk && continuity.some(row => row.crossings?.length > 0);
+  const summaryColor = hasRisk ? RED : continuityOnly ? AMBER : GREEN;
   const MARK_TITLE = "比較元を選んでいるのに同一性が未回答のセルを含みます。判定は安全側（新型車側）で出しています。";
   const runBtn = { display:"inline-flex", alignItems:"center", gap:6, background:"transparent", border:"none",
     padding:0, color:"#eef4fa", fontSize:11.5, cursor:"pointer", fontFamily:"inherit", textAlign:"left" };
@@ -677,8 +679,9 @@ function RiskPanel({ rows, sections, continuity, filterActive, shownRuns, totalR
           <span style={{ color:MUTE, fontSize:10 }}>{open ? "▼" : "▶"}</span>
           <AlertTriangle size={12} color={hasRisk ? RED : MUTE}/>{TEXT.risk.見出し}
         </button>
-        <span style={{ fontSize:10.5, fontWeight:800, color: hasRisk ? RED : GREEN }}>
-          {hasRisk ? TEXT.risk.件数(rows.length, cellCount) : TEXT.risk.該当なし}
+        <span style={{ fontSize:10.5, fontWeight:800, color: summaryColor }}>
+          {hasRisk ? TEXT.risk.件数(rows.length, cellCount)
+            : continuityOnly ? "危険一覧3区分は0件・継続のずれに警告あり" : TEXT.risk.該当なし}
         </span>
         {filterActive && <span style={{ fontSize:10, color:AMBER }}>表示フィルター適用中（{shownRuns}／{totalRuns}列）</span>}
         <span style={{ flex:1 }} />

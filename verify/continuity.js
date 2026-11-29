@@ -110,6 +110,19 @@ try {
   check("A7 次ランLO編集", row("基本")?.textContent.includes("跨ぐ規制日 3件"));
   await edit(1, day(1)); // 1行目のdrop
   check("A7 前ランdrop編集", row("基本")?.textContent.includes("跨ぐ規制日 2件") && !row("基本").textContent.includes("REG-2"));
+
+  // 前ランの規制日は黄色予告の30日窓の外。次ランには実績があり、3区分はすべて0件。
+  const isolated = { ...data, runs: [prev, { ...runs[1], lo: day(60), drop: day(400) }],
+    regs: [{ ...regs[0], shin: day(100), kei: day(40) }], decisions: [],
+    cert: [{ runKey: runs[1].key, rid: regs[0].rid, ck: "DUMMY", planned: false }] };
+  await load(replaceBootData(template, isolated).html);
+  check("A5 閉じた見出しで別枠の警告を知らせる", !row("基本")
+    && doc().body.textContent.includes("危険一覧3区分は0件・継続のずれに警告あり"));
+  await click("危険な型式ラン");
+  check("A5 別枠に該当法規1件", row("基本")?.textContent.includes("跨ぐ規制日 1件"));
+  isolated.regs[0].kei = day(60);
+  await load(replaceBootData(template, isolated).html);
+  check("B6 延長しても跨がない場合は従来の見出し", doc().body.textContent.includes("危険な型式ランはありません。"));
 } catch (error) {
   check(error.stack || String(error), false);
 }
