@@ -81,7 +81,7 @@ check('A6 LOあり・要のセルに取得番号が表示される',afterMatrix[
 check('A6 LO空のセルは判定不能のまま',afterMatrix[0][2],beforeMatrix[0][2]);
 check('A6 否の対照が正しい',beforeMatrix[3][1].includes('否'),true);
 check('A6 要否が否のセルは否のまま（番号取得後は既存規則で予定欄を隠す）',[afterMatrix[3][1].startsWith('否'),afterMatrix[3][1].includes('E43*')],[true,false]);
-check('A6 帳票に確認画面専用の印を出さない',afterMatrix.flat().some(t=>t.includes('01で取得')),false);
+check('A6 F-45 帳票の R156-00 の取得セルに印が出て R156-01 行には出ない',[afterMatrix[0][1].includes('01で取得'),afterMatrix[1].some(t=>t.includes('01で取得'))],[true,false]);
 check('B4 反映後に対象セルの帳票表示が変わる',afterMatrix[0][1]!==beforeMatrix[0][1],true);
 check('B5 既存番号2セルの保存値を幅・空白ごと保持',after.cert.slice(0,2),input.cert.slice(0,2));
 writeFileSync(join(out,'f31-before-after.json'),JSON.stringify({before:input,after,beforeMatrix,afterMatrix},null,2));

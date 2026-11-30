@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { AlertTriangle, ShieldCheck, Minus, Activity, Pencil, Cpu, Plus, Trash2, Download, Upload, Table2, Scale, FileCheck, HelpCircle } from "lucide-react";
+import { approvalSeriesLabel } from "./approval-series.js";
 // 判定・保存・読込の置き場は src/judge/（このファイルは画面の部品・IListApp 本体・初期ダミー・画面だけが使う色と書式を持つ）。
 
 // ───────────────────────────────────────────────
@@ -999,6 +1000,7 @@ export function MatrixView({ runs, regs, evalCell, summary, colorOf, decisions, 
                   const m = model.get(run, r);
                   const c = m.auto, notice = m.notice, dec = m.dec, base = m.base, sameRec = m.sameRec, basis = m.basis;
                   const disp = m.decision.表示;         // 決定表の出力。色も中身もこの1語から決まる（C4）
+                  const seriesLabel = disp === "実績あり" ? approvalSeriesLabel(r.id, c.ck) : "";
                   const st=cellStyle(disp);
                   const isEditing = judge && editing && editing.runKey===run.key && editing.rid===r.rid;
                   const showSame = m.showSame;
@@ -1012,7 +1014,8 @@ export function MatrixView({ runs, regs, evalCell, summary, colorOf, decisions, 
                         <span style={{ fontSize:9, color:st.fg }}>継続規制まで{notice.days}日（{fmt(notice.keiDate)}・延長時は再確認）</span></>}
                       {disp==="実績あり" && <>
                         <div style={{ display:"flex", alignItems:"center", gap:4, color:st.fg }}><ShieldCheck size={12}/><span style={{ fontSize:10.5, fontWeight:700 }}>{TEXT.cell.要}</span><Badge kind={c.kind}/></div>
-                        <span style={{ fontFamily:"ui-monospace,monospace", fontSize:9, color:"#bfe9d8" }}>{c.ck}</span></>}
+                        <span style={{ fontFamily:"ui-monospace,monospace", fontSize:9, color:"#bfe9d8" }}>{c.ck}</span>
+                        {seriesLabel && <span style={{ fontSize:10, color:st.fg }}>{seriesLabel}</span>}</>}
                       {disp==="引き継ぎ確認中" && <>
                         <div style={{ display:"flex", alignItems:"center", gap:4, color:st.fg }}><ShieldCheck size={12}/><span style={{ fontSize:10.5, fontWeight:700 }}>{TEXT.cell.要}</span><Badge kind={c.kind}/></div>
                         <span style={{ fontSize:9, color:st.fg, fontWeight:700 }}>{onSetPlan ? "実績あり（認可番号待ち）" : TEXT.cell.引き継ぎ確認中}</span>
