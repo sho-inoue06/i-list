@@ -72,7 +72,7 @@ const newer = "01で取得";
 const warning = "⚠️認可番号を確認してください(旧シリーズが入っています)";
 const status = /\d{2}で取得|⚠️認可番号を確認してください/g;
 const buildRun = (key, lo, typeId = key) => ({ key, gen: "DUMMY-F45", typeId, sk: "新", lo, drop: "2030-01-01" });
-const ids = ["R156-00", "R156-01", "R156-02", "R13H-00", "DEMO-REG-A", "R156-00", "R156-01"];
+const ids = ["R156-00", "R156-01", "R156-02", "R13H-00", "DEMO-REG-A", "R156-00", "R156-01", "Ｒ１５６－００", "R156-01 "];
 const runs = [
   buildRun("r401", "2025-01-01", "DUMMY-SAME"),
   buildRun("r402", "2025-01-01"),
@@ -82,8 +82,8 @@ const runs = [
 ];
 const regs = ids.map((id, index) => ({
   rid: `g${401 + index}`, id, label: `ダミー ${index}`, parent: "",
-  shin: index >= 5 ? "2035-01-01" : "2020-01-01",
-  kei: index >= 5 ? "2035-01-01" : "2020-01-01",
+  shin: index === 5 || index === 6 ? "2035-01-01" : "2020-01-01",
+  kei: index === 5 || index === 6 ? "2035-01-01" : "2020-01-01",
 }));
 const cert = [
   [0, 0, number("01")], [0, 1, number("02")], [3, 0, number("01", "13H")],
@@ -92,6 +92,7 @@ const cert = [
   [2, 1, "ABC-123"], [2, 2, "   "], [4, 0, number("01")], [1, 2, number("01", "157")],
   [5, 0, number("01")], [6, 0, number("00")],
   [0, 4, number("01")], [1, 4, number("00")],
+  [7, 0, number("01")], [8, 0, number("00")],
 ].map(([row, column, ck]) => ({ rid: regs[row].rid, runKey: runs[column].key, ck, planned: false }));
 const fixture = join(evidence, "dummy-f45.json");
 writeFileSync(fixture, JSON.stringify({ ...base, runs, regs, cert }));
@@ -145,7 +146,9 @@ async function snapshot() {
     table.querySelectorAll('td span').forEach(span => {
       if (/^\\d{2}で取得$/.test(span.textContent) || span.textContent === ${JSON.stringify(warning)}) span.remove();
     });
-    return { matrix: table.outerHTML, risk: ${risk}.parentElement.parentElement.outerHTML };
+    const counts = [...document.querySelectorAll('button, span')].map(node => node.textContent.trim())
+      .filter(text => /^(?:型式ラン|法規DB) \\(\\d+\\)$|^全 \\d+ 列を表示中$/.test(text));
+    return { matrix: table.outerHTML, risk: ${risk}.parentElement.parentElement.outerHTML, counts };
   })()`);
 }
 
@@ -187,6 +190,10 @@ for (const [index, row, column, present, label] of cases) {
     }
   });
 }
+await check("A2 F-31と同様に全角・空白付きの法規行IDは対象外", async () => {
+  verifyText(await cell(7, 0), number("01"), "");
+  verifyText(await cell(8, 0), number("00"), "");
+});
 await check("必須検証 19", async () => {
   for (const row of [0, 1]) {
     const text = await cell(row, 4);
@@ -211,11 +218,14 @@ await check("必須検証 17", async () => {
 if (process.env.F45_BASELINE_HTML) {
   await check("必須検証 18 と 17 の変更前との比較", async () => {
     const after = await snapshot();
+    assert.deepEqual(after.counts, [`型式ラン (${runs.length})`, `法規DB (${regs.length})`, `全 ${runs.length} 列を表示中`]);
     await open(pathToFileURL(resolve(process.env.F45_BASELINE_HTML)).href, fixture);
     assert.deepEqual(await snapshot(), after);
     assert.deepEqual(readJSON(await download("JSONに書き出し", ".json")), readJSON(savedJSON));
     await open(page, savedJSON);
   });
+} else {
+  console.log("必須検証 18 未実行（変更前の単体HTMLを F45_BASELINE_HTML に指定してください）");
 }
 
 await check("必須検証 16", async () => {
