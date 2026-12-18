@@ -1,3 +1,5 @@
+import { matchApprovalNumber, matchRegulationId, normalizeNumber } from "../src/approval-series.js";
+
 // F-31：ダミー様式専用。実ファイルのシート・列・備考書式への対応は引き継ぎ事項。
 // XLSX の ZIP/XML はブラウザ標準機能で読み、通信も追加依存も使わない。
 const fail = (message) => { throw new Error(message); };
@@ -136,7 +138,7 @@ export async function readDummyXlsx(file) {
 }
 
 // 幅と前後空白だけを揃える。NFKCによるその他の互換文字の同一視は行わない。
-export const normalizeNumber = (v) => String(v ?? '').replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim();
+export { normalizeNumber };
 export const REASONS = {
   empty: '認可番号が空', invalid: '認可番号の形として読めない', multiple: '1セルに番号が複数ある',
   noReg: '同じ規則番号の法規行が無い', newer: '入れられる法規行が無い（どの行も番号より新しいシリーズ）',
@@ -148,13 +150,13 @@ export function previewExcel(rows, project, runs, regs, cert) {
   const reject = (row, reason, type = '', reg = '') => rejected.push({ row, reason, type, reg });
   for (const item of rows) {
     const number = normalizeNumber(item.number);
-    const match = /^E\d+\*(\d+[A-Z]*)R(\d{2})\/\d{2}\*\d+\*\d{2}$/.exec(number);
+    const match = matchApprovalNumber(number);
     if (!number) { reject(item.row, REASONS.empty); continue; }
     if ((number.match(/E\d+\*/g) || []).length > 1) { reject(item.row, REASONS.multiple); continue; }
     if (!match) { reject(item.row, REASONS.invalid); continue; }
     const types = [...new Set(item.types.split(/[,、]/).map(t => t.trim()).filter(Boolean))];
     if (!types.length) { reject(item.row, REASONS.noTypes); continue; }
-    const same = regs.map(reg => ({ reg, id: /^R(\d+[A-Z]*)-(\d{2})$/.exec(reg.id) }))
+    const same = regs.map(reg => ({ reg, id: matchRegulationId(reg.id) }))
       .filter(x => x.id && x.id[1] === match[1]);
     if (!same.length) { reject(item.row, REASONS.noReg); continue; }
     const eligible = same.filter(x => Number(x.id[2]) <= Number(match[2]));
