@@ -1,4 +1,4 @@
-版：2026-11-28
+版：2026-12-20
 
 # 事前点検の手順
 
@@ -12,9 +12,9 @@
 
 ## 起動
 
-準備セッションが [.claude/skills/prepare-f/SKILL.md](../../.claude/skills/prepare-f/SKILL.md) の手順で起動するか、祥が指示したときに行う。2ファイルの生成の後、凍結commitの前に行う。
+準備セッションが [.claude/skills/prepare-f/SKILL.md](../../.claude/skills/prepare-f/SKILL.md) の手順（[docs/claude-review.md](../claude-review.md) の「事前点検用」の起動形の Claude Code）で起動するか、祥が指示したときに行う。2ファイルの生成の後、凍結commitの前に行う。
 
-chore・docs の場合は、作業セッションが着手前（branchを作った後、ファイルを変える前）に、[docs/codex-review.md](../codex-review.md) の起動コマンドで起動する。依頼文の全文を1字も変えずに、次の固定の1文の後ろに付けて渡す。固定の1文以外を足さない。
+chore・docs の場合は、作業セッションが着手前（branchを作った後、ファイルを変える前）に、[docs/claude-review.md](../claude-review.md) の「事前点検用」の起動形で Claude Code を起動する。依頼文の全文を1字も変えずに、次の固定の1文の後ろに付けて渡す。固定の1文以外を足さない。
 
 「AGENTS.md と docs/procedures/precheck.md に従って、下の依頼文を事前点検して。今回は docs/current-task.md の代わりに、下の依頼文を入力とする。」
 
