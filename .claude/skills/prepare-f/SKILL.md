@@ -7,7 +7,7 @@ argument-hint: "[FページURL] [implementer] [reviewer]"
 
 # prepare-f
 
-版：2026-11-21
+版：2026-12-20
 
 禁止と境界は AGENTS.md（「セッションごとの境界」の準備の行と「### 準備」）に従う。このファイルは手順だけを持ち、AGENTS.md の境界を緩めない。矛盾したら AGENTS.md を優先して停止する。
 
@@ -18,7 +18,7 @@ argument-hint: "[FページURL] [implementer] [reviewer]"
 - docs/current-task.md
 - docs/current-run.md
 
-2ファイルの生成の後、事前点検（Codex、読み取り専用）を自分で起動する。NGのうち答えが1つに決まるもの（甲）だけを直して再点検し、決まらないもの（乙）は選択肢にして祥に聞く。
+2ファイルの生成の後、事前点検（Claude Code、読み取り専用。docs/claude-review.md の「事前点検用」の起動形）を自分で起動する。NGのうち答えが1つに決まるもの（甲）だけを直して再点検し、決まらないもの（乙）は選択肢にして祥に聞く。
 
 事前点検がOKになり、祥が明示承認した後に、2ファイルだけを1回commitして凍結する。
 
@@ -26,6 +26,7 @@ argument-hint: "[FページURL] [implementer] [reviewer]"
 
 - 指定されたNotion FページのURLが必要
 - 実装AI、レビューAIが指定されていない場合は推測せず停止する
+- 実装AI、レビューAIに Claude Code 以外のAIが指定された場合は、停止して祥に確認する。Claude Code と読み替えない
 
 ## 手順の全体
 
@@ -109,7 +110,7 @@ Notionの内容をそのまま外部AIへ渡さず、実行に必要な情報だ
 - Task：F識別子（docs/current-task.md）
 - Implementer：指定された実装AI
 - Reviewer：指定されたレビューAI
-- Reviewer model・Reviewer effort：レビューAIの設定ファイル（Codexなら docs/codex-review.md、Claude Codeなら docs/claude-review.md）の値を写す。値が条件つきで1つに決まらない場合は停止して質問する
+- Reviewer model・Reviewer effort：docs/claude-review.md の「レビュー用」の値を写す。値が条件つきで1つに決まらない場合は停止して質問する
 - Procedure：docs/procedures/implement.md のまま変えない
 - `## Immutable` はテンプレートの固定文のまま変えない
 
@@ -190,8 +191,8 @@ Notionの内容をそのまま外部AIへ渡さず、実行に必要な情報だ
 
 ### 起動
 
-- docs/codex-review.md の「起動コマンド」をそのまま使い、`codex exec` を起動する。`-s read-only`・`--ephemeral`・`-c 'web_search="disabled"'`・`--disable apps` を付け、モデル（`-m`）と推論強度（`-c model_reasoning_effort`）は docs/codex-review.md の値を毎回明示する。値を変えない
-- Codex 以外のAI（Claude Code など）を起動しない。read-only 以外では起動しない
+- docs/claude-review.md の「事前点検用」の起動形をそのまま使い、repoルートで `claude -p` を起動する。オプションを足さない・外さない。モデル（`--model`）と推論強度（`--effort`）は「事前点検用」の値を毎回明示する。値を変えない
+- Claude Code 以外のAIを起動しない。読み取り専用以外では起動しない
 - 依頼文は次の固定の1文だけにする。1字も足さない
 
 ```
@@ -204,9 +205,14 @@ AGENTS.md と docs/procedures/precheck.md に従って、docs/current-task.md �
 ```bash
 PROMPT_FILE="$(mktemp)"
 printf '%s\n' 'AGENTS.md と docs/procedures/precheck.md に従って、docs/current-task.md を事前点検して。' > "$PROMPT_FILE"
-codex exec --ephemeral -s read-only -C "$(git rev-parse --show-toplevel)" \
-  -m <docs/codex-review.md のモデル> -c 'model_reasoning_effort="<docs/codex-review.md の推論強度>"' \
-  -c 'web_search="disabled"' --disable apps - < "$PROMPT_FILE"
+CLAUDE_BIN="${CLAUDE_BIN:-$(command -v claude)}"
+"$CLAUDE_BIN" -p "$(cat "$PROMPT_FILE")" \
+  --model <「事前点検用」のモデル> --effort <「事前点検用」の推論強度> \
+  --safe-mode --output-format json \
+  --permission-mode dontAsk --permission-prompts none \
+  --tools 'Read,Grep,Glob' --allowedTools 'Read,Grep,Glob' \
+  --mcp-config '{"mcpServers":{}}' --strict-mcp-config \
+  --no-session-persistence
 rm -f "$PROMPT_FILE"
 ```
 

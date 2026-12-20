@@ -42,10 +42,11 @@
 - `docs/current-task.md`：今回のFのWHAT（目的、対象範囲、完成条件、やらないこと、必須検証）。
 - `docs/current-run.md`：今回のHOW（実装AI、レビューAI、モデル、推論強度、手順ファイル）。実行開始前に凍結する契約であり、進行状態のログではない。
 - `docs/procedures/`：セッションごとの手順（下の「手順の索引」）。
-- `docs/codex-review.md`：Codexレビューの起動設定。
-- `docs/claude-review.md`：Claude Codeレビューの起動設定。
+- `docs/claude-review.md`：レビューと事前点検で Claude Code を起動するときの設定。
 
 実装セッションとレビューセッションは、`docs/current-task.md` と `docs/current-run.md` を読む。実装AI・レビューAIは両ファイルを変更しない。内容が不足、矛盾、または機密混入している場合は着手せず停止する。仕様変更が必要な場合は実装を停止し、Notion更新後に準備Skillで再生成する。
+
+`docs/current-run.md` の Implementer・Reviewer（chore・docs では依頼文の Reviewer）に Claude Code 以外のAIが指定されている場合は、実装・レビューに着手せず、停止して祥に確認する。Claude Code と読み替えない。
 
 ## セッションごとの境界
 
@@ -70,13 +71,14 @@
 - 書き込めるのは、事前点検のNGのうち、甲（既存の条件の文言を、repoの現物（ファイル:行）または同じFページの「決めたこと」に書かれた決定に合わせれば解消し、答えが1つに決まるもの）の修正と、乙（甲以外すべて。迷ったら乙。観点0（分割）と、条件番号を増やす・消す・本数を変える修正は常に乙）に対する祥の回答の反映だけ。乙は、祥の回答なしに反映しない（推奨を示すのはよい）。乙があれば、甲を直す前に停止して祥に聞く。
 - 実装、レビュー、テストは禁止する。
 - `git fetch origin` は、branch作成とやり直し判定のためにだけ実行してよい。
-- Web検索・Web取得、Notion以外のMCP、Claude Codeの起動は行わない。
-- Codexの起動は、事前点検のための `codex exec`（`docs/codex-review.md` の起動コマンド。`-s read-only`・`--ephemeral`・モデルと推論強度の明示に加え、`-c 'web_search="disabled"'` と `--disable apps` の指定を付ける）だけ可。read-only以外での起動、Codex以外のAIの起動は禁止する。
+- Web検索・Web取得、Notion以外のMCP、事前点検以外でのClaude Codeの起動は行わない。
+- Claude Codeの起動は、事前点検のための `claude -p`（`docs/claude-review.md` の「事前点検用」の起動形。モデルと推論強度を明示し、ツールは Read・Grep・Glob だけとする）だけ可。読み取り専用以外での起動、Claude Code以外のAIの起動は禁止する。
   - 自動の点検は1つのFで最大2回。2回目もNGなら直さずに停止する。祥が手でDefineを直して `/prepare-f` を再実行したときは、回数を数え直す。
   - 依頼文は SKILL.md の固定の1文だけ。前回の点検結果・直した内容・Notionの内容を渡さない。依頼文の一時ファイルはrepoの外に置く。
 - Notion URLを `docs/current-task.md` へ書かない。
 - SKILL.md 2-3 のやり直しモードで2ファイルを空欄テンプレートへ戻すことは、祥がやり直しを指示したことをもって承認とする。自動の再点検の流れ（SKILL.md 6）では、甲の修正または祥の乙の回答をもって承認とする。2ファイル以外は戻さない。
 - 指定Fページ、実装AI、レビューAIのいずれかが未指定の場合は停止する。
+- 実装AI・レビューAIに Claude Code 以外のAIが指定された場合は、停止して祥に確認する。Claude Code と読み替えない。
 
 ### 実装
 
@@ -89,14 +91,14 @@
 ### レビュー
 
 - Notionの読み取り・書き込み・検索は禁止する。
-- 実装AIとは別系統・別セッションでレビューする。
+- レビューは、実装セッションとは別プロセス・別セッションの Claude Code（`docs/claude-review.md` の「レビュー用」の起動形。読み取り専用）で行う。
 - コード、`current-task.md`、`current-run.md`、手順ファイル、必要な設定だけを読む。
 - コード、Git状態、`current-task.md`、`current-run.md` を変更しない。
 - レビューAIは読み取り専用。書き込まない。
 - モデルと推論強度は各設定ファイルの値から変えない。変える必要が生じた場合は、実行前に祥へ理由を報告して確認する。
 - レビュー起動は、`current-run.md`で指定され、必要な承認が得られた場合だけ行う。
-- CodexからClaude Codeを起動する場合、`docs/claude-review.md`の読み取り専用条件に従う。
-- Codex全体のdanger-full-access化、認証情報の受け渡し、OAuthトークンの環境変数設定は禁止する。
+- Claude Codeから別のClaude Codeをレビューまたは事前点検のために起動する場合、`docs/claude-review.md`の読み取り専用条件に従う。
+- 起動されるClaude Codeについて、Read・Grep・Glob 以外のツールを与えること、権限確認を外す設定（`bypassPermissions`、`--dangerously-skip-permissions` など）にすること、認証情報やトークンを依頼文や環境変数で渡すことは禁止する。
 
 ## 手順の索引
 
@@ -117,7 +119,7 @@
 - branch名は次を基本とする：機能 `feat/f-xx`、進め方・基盤 `chore/内容`、記録整理 `docs/内容`。
 - Fの実装セッションは、`docs/current-run.md` のTaskに対応するbranchでない、または仕様凍結commitが無い場合は着手せず停止する。この確認はFの実装セッションにだけ適用する。
 - Fでない作業（chore・docs）は `/prepare-f` を使わない。この場合に限り、作業セッションが開始時に branch を1本作ってよい。手順と止まる条件は準備セッションと同じ（未コミット差分なし → `git fetch origin` → `git switch -c <branch> origin/main`。未コミット差分がある、または同名branchがあれば停止）。ただし同名branchがあっても、「そのbranchにいる」「origin/mainより先のcommitが0件」「未コミット差分が無い」の3つを満たすなら、新しく作らずにそのまま使う。
-- chore・docs の作業セッションは、branchを作った後（または上のただし書きでそのまま使うと決めた後）、ファイルを変える前に、依頼文の事前点検（Codex・読み取り専用）を1回起動する。依頼文に点検の指示が無くても行う。起動と入力は [docs/procedures/precheck.md](docs/procedures/precheck.md) に従う。判定がNG、起動に失敗、または判定が読めないときは、ファイルを変えずに停止し、点検の出力を要約・書き換えなしでそのまま報告する。依頼文を直さない。再点検しない。
+- chore・docs の作業セッションは、branchを作った後（または上のただし書きでそのまま使うと決めた後）、ファイルを変える前に、依頼文の事前点検（Claude Code・読み取り専用。`docs/claude-review.md` の「事前点検用」の起動形）を1回起動する。依頼文に点検の指示が無くても行う。起動と入力は [docs/procedures/precheck.md](docs/procedures/precheck.md) に従う。判定がNG、起動に失敗、または判定が読めないときは、ファイルを変えずに停止し、点検の出力を要約・書き換えなしでそのまま報告する。依頼文を直さない。再点検しない。
 - chore・docs では `docs/current-task.md`・`docs/current-run.md` を読まず、依頼文を仕様とする。冒頭の「実装前に必ず docs/current-task.md を読む」「docs/current-task.md が存在しない場合は停止」と、「ファイルの責務と不変ルール」の両ファイルを読む規定は、Fの作業にだけ適用する。このファイルと手順ファイルで `docs/current-run.md` の指定・許可とされている事項（レビュー担当・モデル・推論強度・レビュー起動・push）は、chore・docs では依頼文の指定と読み替える。Git運用ルールの明示承認は読み替えない。
 - chore・docs の作業セッションは、依頼文で指定された branch 名で作業していることだけを確認する。
 - mainへのマージ方式はsquashを基本とし、1成果単位をmain上の1commitにする。
